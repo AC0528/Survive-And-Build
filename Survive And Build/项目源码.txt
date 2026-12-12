@@ -1,0 +1,958 @@
+#include<bits/stdc++.h>
+#include<graphics.h>
+#include<psapi.h>
+using namespace std;
+#define stdX 1000
+#define stdY 1000
+#define lazy 5//lazy越大，画质越粗糙，程序越稳定；lazy越小，画质越精细，程序越不稳定
+#define screenZ 500//screenZ越大，视野越狭窄，反之越宽阔
+#define L 20//光照强度，L越大，光越强，阴影越明显；L越小，光越弱，阴影越不明显
+#define maxcubecnt 100001
+#define nearZ 1//AI，只有摄像机离立方体至少有nearZ的距离时，才会渲染
+#define left_mouse VK_LBUTTON
+#define right_mouse VK_RBUTTON
+//3D沙盒游戏
+//有多少个区域块
+#define chunkX 5
+#define chunkY 25
+#define chunkZ 25
+//每个区域块大小
+#define worldX 10
+#define worldY 10
+#define worldZ 10
+//方块大小
+#define blocksize 100
+//方块高亮强度
+#define lightblock_num 50
+//最远交互距离
+#define mostfar 10
+//基础功能
+#define thingcnt 3//物品数量
+#define playertall 2//玩家身高
+//物品id
+#define air 0//空气
+#define dirt 1//泥土
+#define stone 2//石头
+//由3d引擎-V2.0改编
+int xuanran_far=1;//渲染距离，以区域块为单位
+short gamemode=0;//游戏模式：0建造模式，1生存模式，2透视模式
+int HP=20;//血量
+struct XYZ{
+	double x,y,z;
+};
+struct XY{
+	int x,y;
+};
+struct dXY{
+	double x,y;
+};
+struct cube_c{
+	XYZ location={0,0,0};
+	int color=LIGHTGRAY;
+	int a=0,b=0,h=0;
+};
+XYZ playerchunk={chunkX/2,chunkY/2,chunkZ/2};
+XYZ playerlocation={5,worldY/2,worldZ/2};
+double speed=1;
+array<bool,6>lightway_={0,0,1,0,0,0};//场景光从哪里照，0:最后面往前，1:最前面往后 ，2:从上往下，3:从下往上，4:从左往右，5:从右往左
+XY mid={stdX/2+1,stdY/2+1};
+XYZ camera={0,0,0};
+cube_c cubes[maxcubecnt];
+int cubecolor=LIGHTGRAY;
+int cubecnt=0;
+int cube_a=100,cube_b=100,cube_h=100;
+bool keydown(char key) {//AI
+    return (GetAsyncKeyState(key) & 0x8000);
+}
+bool mousedown(int key){//AI
+    return GetAsyncKeyState(key) & 0x8000;
+}
+struct block_C{//方块
+	vector<cube_c>block_cubes;
+	string name="nothing";//名字
+	int id=0;//编号
+	int V;//电压（为电路准备）
+	bool can_block_player=0;//能否阻挡玩家
+	bool display=0;//是否显示
+	bool is_block=0;//是否是一个方块
+	bool can_block_blocks=0;//能否让其他方块放置
+	int destroytime=0;//破坏时间
+	bool candestroy=0;//能否破坏
+	bool canset=0;//能否放置
+	bool full=1;//是不是完整方块
+	void set(string nm,int idx,int Destroytime,bool Candestroy=1,bool Canset=1,bool Is_block=1,bool Can_block_blocks=1,bool Can_block_player=1,int Vcc=0,bool Display=1,bool Full=1){
+		name=nm;
+		id=idx;
+		destroytime=Destroytime;
+		candestroy=Candestroy;
+		canset=Canset;
+		is_block=Is_block;
+		can_block_blocks=Can_block_blocks;
+		can_block_player=Can_block_player;
+		V=Vcc;
+		display=Display;
+		full=Full;
+	}
+};
+block_C blocks[thingcnt];
+struct chunk_C{//区块
+	block_C blocks[worldX][worldY][worldZ];
+	bool draw_=0;
+};
+void leave(){
+	while(ShowCursor(TRUE)<0);
+//	showmouse(1);
+	closegraph();
+	exit(0);
+}
+chunk_C chunks[chunkX][chunkY][chunkZ];
+XY to_XY(dXY a){
+	a.x=round(a.x)+mid.x;
+	a.y=round(a.y)+mid.y;
+	a.x=stdX-a.x;
+	return {long(a.x),long(a.y)};
+}
+XYZ round_block(XYZ a){
+	a.x=round(a.x/blocksize);
+	a.y=round(a.y/blocksize);
+	a.z=round(a.z/blocksize);
+	a.x*=blocksize;
+	a.y*=blocksize;
+	a.z*=blocksize;
+	return a;
+}
+XYZ round_XYZ(XYZ a){
+	a.x=round(a.x);
+	a.y=round(a.y);
+	a.z=round(a.z);
+	a.x+=0;
+	a.y+=0;
+	a.z+=0;
+	return a;
+}
+inline double K(dXY a,dXY b){
+	double k=(a.y-b.y)/(a.x-b.x);
+	return k;
+}
+void draw_poly4(dXY a,dXY b,dXY c,dXY d){
+	if(a.x!=stdX*2&&b.x!=stdX*2&&c.x!=stdX*2&&d.x!=stdX*2){
+		POINT p[4]=
+		{
+			{to_XY(a).y,to_XY(a).x},
+			{to_XY(b).y,to_XY(b).x},
+			{to_XY(c).y,to_XY(c).x},
+			{to_XY(d).y,to_XY(d).x}
+		};
+		fillpolygon(p,4);
+	}
+	
+}
+inline dXY get_point(XYZ a,double xuanzhuanx=0,double xuanzhuany=0){
+	double X,Y,Z;
+	dXY x1,y1,z1,z2;
+	Z=a.z;
+	//提前处理y,z，得出旋转后应在的位置
+	Y=a.y;
+	a.y=Y*cos(xuanzhuany)-Z*sin(xuanzhuany);
+	a.z=Y*sin(xuanzhuany)+Z*cos(xuanzhuany);
+	//提前处理x,z，得出旋转后应在的位置
+	X=a.x;
+	Z=a.z;
+	a.x=X*cos(xuanzhuanx)-Z*sin(xuanzhuanx);
+	a.z=X*sin(xuanzhuanx)+Z*cos(xuanzhuanx);
+//	if(a.z+camera.z>1000){
+//		return {stdX*2,stdY*2};
+//	}
+	if(a.z<camera.z-nearZ){
+		return {stdX*2,stdY*2};
+	}
+	if(abs(a.z-camera.z) < 0.01){
+  	    return {stdX*2,stdY*2};
+	}
+	//预处理
+	if(a.z<camera.z){
+		return {stdX*2,stdY*2};//画到看不见的位置
+	}
+	double x,y,z;
+	z=camera.z+screenZ;
+	//处理x,z，得出新x
+	double k=K({a.z,a.x},{camera.z,camera.x});
+	x=k*z;
+	//处理y,z，得出新y
+	k=K({a.z,a.y},{camera.z,camera.y});
+	y=k*z;
+//	cout << "camera: "
+//     << camera.x << " "
+//     << camera.y << " "
+//     << camera.z << endl;
+//
+//	cout << "point: "
+//     << a.x << " "
+//     << a.y << " "
+//     << a.z << endl;
+	//返回
+	
+	return {x,y};
+}
+void draw_rect(XYZ a,int len,bool fill_=1){
+	len/=2;
+	dXY points[4];
+	points[0]=get_point({a.x+len,a.y-len,a.z});
+	points[1]=get_point({a.x+len,a.y+len,a.z});
+	points[2]=get_point({a.x-len,a.y+len,a.z});
+	points[3]=get_point({a.x-len,a.y-len,a.z});
+//	for(int i=0;i<4;i++){
+//		cout<<points[i].x<<' '<<points[i].y<<"\n";
+//	}
+	draw_poly4(points[0],points[1],points[2],points[3]);
+}
+struct faces_C{
+	int id;
+	double dis=0;
+};
+bool faces_cmp_dis(faces_C x,faces_C y){
+	return x.dis>y.dis;
+}
+double point_distance(XYZ a, XYZ b)//AI
+{
+    double x = a.x - b.x;
+    double y = a.y - b.y;
+    double z = a.z - b.z;
+
+    return x*x + y*y + z*z;
+}
+void draw_cube(XYZ a,int a_,int b_,int h_,int color=LIGHTGRAY,array <bool,6> lightway={0,0,0,0,0,0},double xuanzhuanx=0,double xuanzhuany=0){
+	a_/=2;
+	b_/=2;
+	h_/=2;
+	int R,G,B;
+	R=GetRValue(color);
+	G=GetGValue(color);
+	B=GetBValue(color);
+	int r,g,b;
+	//获取渲染先后顺序
+	faces_C faces[6];
+	faces[0]={0,abs(point_distance({a.x,a.y,a.z-b_},camera))};//正面
+	faces[1]={1,abs(point_distance({a.x,a.y,a.z+b_},camera))};//后面
+	faces[2]={2,abs(point_distance({a.x+h_,a.y,a.z},camera))};//上面
+	faces[3]={3,abs(point_distance({a.x-h_,a.y,a.z},camera))};//下面
+	faces[4]={4,abs(point_distance({a.x,a.y-a_,a.z},camera))};//左面
+	faces[5]={5,abs(point_distance({a.x,a.y+a_,a.z},camera))};//右面
+	sort(faces,faces+6,faces_cmp_dis);
+	//获取正面坐标
+	dXY points1[4];
+//	cout<<a.z-len<<"\n";
+//	if(a.z-b_<=camera.z){
+//		return ;//什么都不用画
+//	}
+	points1[0]=get_point({a.x+h_,a.y-a_,a.z-b_},xuanzhuanx,xuanzhuany);
+	points1[1]=get_point({a.x+h_,a.y+a_,a.z-b_},xuanzhuanx,xuanzhuany);
+	points1[2]=get_point({a.x-h_,a.y+a_,a.z-b_},xuanzhuanx,xuanzhuany);
+	points1[3]=get_point({a.x-h_,a.y-a_,a.z-b_},xuanzhuanx,xuanzhuany);
+	for(int i=0;i<4;i++){
+		if(points1[i].x==stdX*2){
+			return ;
+		}
+	}
+	//获取后面坐标
+	dXY points2[4];
+	points2[0]=get_point({a.x+h_,a.y-a_,a.z+b_},xuanzhuanx,xuanzhuany);
+	points2[1]=get_point({a.x+h_,a.y+a_,a.z+b_},xuanzhuanx,xuanzhuany);
+	points2[2]=get_point({a.x-h_,a.y+a_,a.z+b_},xuanzhuanx,xuanzhuany);
+	points2[3]=get_point({a.x-h_,a.y-a_,a.z+b_},xuanzhuanx,xuanzhuany);
+	for(int i=0;i<4;i++){
+		if(points2[i].x==stdX*2){
+			return ;
+		}
+	}
+	for(int i=0;i<6;i++){
+		if(faces[i].id==0){
+			//画前面
+			if(lightway[0]) r=R+L,g=G+L,b=B+L;
+			else if(lightway[1]) r=R-L*2,g=G-L*2,b=B-L*2;
+			else r=R-L,g=G-L,b=B-L;
+			r=min(r,255);
+			r=max(r,0);
+			g=min(g,255);
+			g=max(g,0);
+			b=min(b,255);
+			b=max(b,0);
+			setcolor(RGB(r,g,b));
+			setfillcolor(RGB(r,g,b));
+			draw_poly4(points1[0],points1[1],points1[2],points1[3]);
+		}else if(faces[i].id==1){
+			//画后面
+			if(lightway[1]) r=R+L,g=G+L,b=B+L;
+			else if(lightway[0]) r=R-L*2,g=G-L*2,b=B-L*2;
+			else r=R-L,g=G-L,b=B-L;
+			r=min(r,255);
+			r=max(r,0);
+			g=min(g,255);
+			g=max(g,0);
+			b=min(b,255);
+			b=max(b,0);
+			setcolor(RGB(r,g,b));
+			setfillcolor(RGB(r,g,b));
+			draw_poly4(points2[0],points2[1],points2[2],points2[3]);
+		}else if(faces[i].id==2){
+			//画上面
+			if(lightway[2]) r=R+L,g=G+L,b=B+L;
+			else if(lightway[3]) r=R-L*2,g=G-L*2,b=B-L*2;
+			else r=R-L,g=G-L,b=B-L;
+			r=min(r,255);
+			r=max(r,0);
+			g=min(g,255);
+			g=max(g,0);
+			b=min(b,255);
+			b=max(b,0);
+			setcolor(RGB(r,g,b));
+			setfillcolor(RGB(r,g,b));
+			draw_poly4(points1[0],points1[1],points2[1],points2[0]);
+		}else if(faces[i].id==3){
+			//画下面
+			if(lightway[3]) r=R+L,g=G+L,b=B+L;
+			else if(lightway[2]) r=R-L*2,g=G-L*2,b=B-L*2;
+			else r=R-L,g=G-L,b=B-L;
+			r=min(r,255);
+			r=max(r,0);
+			g=min(g,255);
+			g=max(g,0);
+			b=min(b,255);
+			b=max(b,0);
+			setcolor(RGB(r,g,b));
+			setfillcolor(RGB(r,g,b));
+			draw_poly4(points1[2],points1[3],points2[3],points2[2]);
+		}else if(faces[i].id==4){
+			//画左边
+			if(lightway[4]) r=R+L,g=G+L,b=B+L;
+			else if(lightway[5]) r=R-L*2,g=G-L*2,b=B-L*2;
+			else r=R-L,g=G-L,b=B-L;
+			r=min(r,255);
+			r=max(r,0);
+			g=min(g,255);
+			g=max(g,0);
+			b=min(b,255);
+			b=max(b,0);
+			setcolor(RGB(r,g,b));
+			setfillcolor(RGB(r,g,b));
+			draw_poly4(points1[0],points1[3],points2[3],points2[0]);
+		}else if(faces[i].id==5){
+			//画右边
+			if(lightway[5]) r=R+L,g=G+L,b=B+L;
+			else if(lightway[4]) r=R-L*2,g=G-L*2,b=B-L*2;
+			else r=R-L,g=G-L,b=B-L;
+			r=min(r,255);
+			r=max(r,0);
+			g=min(g,255);
+			g=max(g,0);
+			b=min(b,255);
+			b=max(b,0);
+			setcolor(RGB(r,g,b));
+			setfillcolor(RGB(r,g,b));
+			draw_poly4(points1[1],points1[2],points2[2],points2[1]);
+		}
+	}
+}
+
+inline double cube_max_distance(cube_c c)//AI
+{
+    double a = c.a / 2.0;
+    double b = c.b / 2.0;
+    double h = c.h / 2.0;
+
+    double maxdis = 0;
+
+    for(int x : {-1, 1})
+    {
+        for(int y : {-1, 1})
+        {
+            for(int z : {-1, 1})
+            {
+                XYZ p = {
+                    c.location.x + x*h,
+                    c.location.y + y*a,
+                    c.location.z + z*b
+                };
+
+                maxdis = max(maxdis, point_distance(p, camera));
+            }
+        }
+    }
+
+    return maxdis;
+}
+inline bool cubes_cmp_z(cube_c a, cube_c b)//AI
+{
+    return cube_max_distance(a) > cube_max_distance(b);
+}
+inline bool in_fanwei(XY x,XY fanwei1,XY fanwei2){
+	return (x.x>fanwei1.x&&x.x<fanwei2.x&&x.y>fanwei1.y&&x.y<fanwei2.y);
+}
+void setting(){
+	cleardevice();
+	setcolor(RGB(255,255,255));
+	XY mouseXY={0,0};
+	while(1){
+		//模拟鼠标系统
+		POINT p;
+		GetCursorPos(&p);
+		mouseXY.x-=mid.x-p.x;
+		mouseXY.y-=mid.y-p.y;
+		SetCursorPos(mid.y,mid.x);
+		
+		outtextxy(400,100,"设置");
+		outtextxy(800,100,"X");
+		//绘制模拟鼠标
+		circle(mouseXY.x,mouseXY.y,20);
+		
+		//处理按钮
+		if(in_fanwei(mouseXY,{775,75},{825,125})&&mousedown(left_mouse)){
+			break;
+		}
+		Sleep(10);
+		cleardevice();
+	}
+	cleardevice();
+}
+XYZ get_truelocation(XYZ location,XYZ chunk){//AI
+    while(location.x < 0){
+        if(chunk.x > 0){
+            location.x += worldX;
+        }else{
+            location.x = 0;
+            break;
+        }
+    }
+
+    while(location.x >= worldX){
+        if(chunk.x < chunkX-1){
+            location.x -= worldX;
+        }else{
+            location.x = worldX-1;
+            break;
+        }
+    }
+
+    while(location.y < 0){
+        if(chunk.y > 0){
+            location.y += worldY;
+        }else{
+            location.y = 0;
+            break;
+        }
+    }
+
+    while(location.y >= worldY){
+        if(chunk.y < chunkY-1){
+            location.y -= worldY;
+        }else{
+            location.y = worldY-1;
+            break;
+        }
+    }
+
+    while(location.z < 0){
+        if(chunk.z > 0){
+            location.z += worldZ;
+        }else{
+            location.z = 0;
+            break;
+        }
+    }
+
+    while(location.z >= worldZ){
+        if(chunk.z < chunkZ-1){
+            location.z -= worldZ;
+        }else{
+            location.z = worldZ-1;
+            break;
+        }
+    }
+
+    return location;
+}
+XYZ get_truechunk(XYZ location,XYZ chunk){//AI
+    while(location.x < 0){
+        if(chunk.x > 0){
+            location.x += worldX;
+            chunk.x--;
+        }else{
+            break;
+        }
+    }
+
+    while(location.x >= worldX){
+        if(chunk.x < chunkX-1){
+            location.x -= worldX;
+            chunk.x++;
+        }else{
+            break;
+        }
+    }
+
+    while(location.y < 0){
+        if(chunk.y > 0){
+            location.y += worldY;
+            chunk.y--;
+        }else{
+            break;
+        }
+    }
+
+    while(location.y >= worldY){
+        if(chunk.y < chunkY-1){
+            location.y -= worldY;
+            chunk.y++;
+        }else{
+            break;
+        }
+    }
+
+    while(location.z < 0){
+        if(chunk.z > 0){
+            location.z += worldZ;
+            chunk.z--;
+        }else{
+            break;
+        }
+    }
+
+    while(location.z >= worldZ){
+        if(chunk.z < chunkZ-1){
+            location.z -= worldZ;
+            chunk.z++;
+        }else{
+            break;
+        }
+    }
+
+    return chunk;
+}
+pair<bool,pair<XYZ,XYZ>> getblock_straight(XYZ location,XYZ chunk,bool get_this=1,double xuanzhuanx=0,double xuanzhuany=0){//获取以locaton,chunk为基准点，旋转xuanzhuanx,xuanzhuany后，get_this为1时获取直线往前的第一个方块坐标（要求：直线往前的第一个方块不是air），否则获取直线往前的第一个方块的前一个方块的坐标（要求：直线往前的第一个方块can_block_blocks==1&&is_block==1，前一个方块is_block==0） 
+	XYZ temp=location;
+	location=get_truelocation(location,chunk);
+	chunk=get_truechunk(temp,chunk);
+	XYZ move_;
+//	move_.x = sin(xuanzhuanx) * cos(xuanzhuany);
+//	move_.y = sin(xuanzhuany);
+//	move_.z = cos(xuanzhuanx) * cos(xuanzhuany);
+	//AI
+	move_.x = sin(xuanzhuanx);
+	move_.y = cos(xuanzhuanx) * sin(xuanzhuany);
+	move_.z = cos(xuanzhuanx) * cos(xuanzhuany);
+//	XYZ test = {
+//	    playerlocation.x + move_.x * 5,
+//	    playerlocation.y + move_.y * 5,
+//	    playerlocation.z + move_.z * 5
+//	};
+//	
+//	XY p = to_XY(get_point(test, xuanzhuanx, xuanzhuany));
+//	
+//	cout << "screen = "
+//	     << p.x << ' ' << p.y
+//	     << "  center = "
+//	     << mid.x << ' ' << mid.y
+//	     << endl;
+//	move_=round_XYZ(move_);
+//cout<<move_.x<<' '<<move_.y<<' '<<move_.z<<"\n";
+	for(double i=0.5;i<=mostfar;i+=0.1){
+		XYZ now=location;
+		XYZ now_front;
+		now.x+=move_.x*i;
+		now.y+=move_.y*i;
+		now.z+=move_.z*i;
+		now_front.x=move_.x*(i-1);
+		now_front.y=move_.y*(i-1);
+		now_front.z=move_.z*(i-1);
+		now=round_XYZ(now);
+//		cout<<now.x<<' '<<now.y<<' '<<now.z<<'\n';
+		now_front=round_XYZ(now_front);
+		XYZ truechunk,truelocation;
+		XYZ truechunk_front,truelocation_front;
+		truechunk=get_truechunk(now,chunk);
+		truelocation=get_truelocation(now,chunk);
+		truechunk_front=get_truechunk(now_front,chunk);
+		truelocation_front=get_truelocation(now_front,chunk);
+		if(get_this==0&&chunks[long(truechunk.x)][long(truechunk.y)][long(truechunk.z)].blocks[long(truelocation.x)][long(truelocation.y)][long(truelocation.z)].can_block_blocks==1&&chunks[long(truechunk.x)][long(truechunk.y)][long(truechunk.z)].blocks[long(truelocation.x)][long(truelocation.y)][long(truelocation.z)].is_block==1&&chunks[long(truechunk_front.x)][long(truechunk_front.y)][long(truechunk_front.z)].blocks[long(truelocation_front.x)][long(truelocation_front.y)][long(truelocation_front.z)].is_block==0){
+			if(i>1){
+				//找到了
+				return {1,{truelocation_front,truechunk_front}};
+			}
+		}
+		if(get_this==1&&chunks[long(truechunk.x)][long(truechunk.y)][long(truechunk.z)].blocks[long(truelocation.x)][long(truelocation.y)][long(truelocation.z)].id!=air){
+			if(1||truelocation.x!=location.x||truelocation.y!=location.y||truelocation.z!=location.z){
+				//找到了
+				return {1,{truelocation,truechunk}};
+			}
+		}
+	}
+	return {0,{{-1,-1,-1},{-1,-1,-1}}};
+}
+pair<bool,bool> lightblock_straight(XYZ location,XYZ chunk,XYZ &lastlocation,XYZ &lastchunk,bool get_this=1,double xuanzhuanx=0,double xuanzhuany=0){//get_this用法看上一个函数的注释
+	pair<bool,pair<XYZ,XYZ>>now;
+	now=getblock_straight(location,chunk,get_this,xuanzhuanx,xuanzhuany);
+	if(now.first==1){
+//		cout<<1<<'\n';
+		int len=chunks[long(now.second.second.x)][long(now.second.second.y)][long(now.second.second.z)].blocks[long(now.second.first.x)][long(now.second.first.y)][long(now.second.first.z)].block_cubes.size();
+		for(int i=0;i<len;i++){
+			int color=chunks[long(now.second.second.x)][long(now.second.second.y)][long(now.second.second.z)].blocks[long(now.second.first.x)][long(now.second.first.y)][long(now.second.first.z)].block_cubes[i].color;
+			int r_,g_,b_;
+			r_=GetRValue(color);
+			g_=GetGValue(color);
+			b_=GetBValue(color);
+			r_+=lightblock_num;
+			g_+=lightblock_num;
+			b_+=lightblock_num;
+			chunks[long(now.second.second.x)][long(now.second.second.y)][long(now.second.second.z)].blocks[long(now.second.first.x)][long(now.second.first.y)][long(now.second.first.z)].block_cubes[i].color=RGB(r_,g_,b_);
+		}
+		if(now.second.second.x==lastchunk.x&&now.second.second.y==lastchunk.y&&now.second.second.z==lastchunk.z&&now.second.first.x==lastlocation.x&&now.second.first.y==lastlocation.y&&now.second.first.z==lastlocation.z){
+			return {1,0};
+		}
+		lastchunk=now.second.second;
+		lastlocation=now.second.first;
+		return {1,1};
+	}
+	return {0,0};
+}
+void unlightblock_straight(XYZ location,XYZ chunk,bool get_this=1,double xuanzhuanx=0,double xuanzhuany=0){//get_this用法看上一个函数的注释
+	pair<bool,pair<XYZ,XYZ>>now;
+	now=getblock_straight(location,chunk,get_this,xuanzhuanx,xuanzhuany);
+	if(now.first==1){
+		int len=chunks[long(now.second.second.x)][long(now.second.second.y)][long(now.second.second.z)].blocks[long(now.second.first.x)][long(now.second.first.y)][long(now.second.first.z)].block_cubes.size();
+		for(int i=0;i<len;i++){
+			int color=chunks[long(now.second.second.x)][long(now.second.second.y)][long(now.second.second.z)].blocks[long(now.second.first.x)][long(now.second.first.y)][long(now.second.first.z)].block_cubes[i].color;
+			int r_,g_,b_;
+			r_=GetRValue(color);
+			g_=GetGValue(color);
+			b_=GetBValue(color);
+			r_-=lightblock_num;
+			g_-=lightblock_num;
+			b_-=lightblock_num;
+			chunks[long(now.second.second.x)][long(now.second.second.y)][long(now.second.second.z)].blocks[long(now.second.first.x)][long(now.second.first.y)][long(now.second.first.z)].block_cubes[i].color=RGB(r_,g_,b_);
+		}
+	}
+}
+void setblock_straight(XYZ location,XYZ chunk,block_C block,double xuanzhuanx=0,double xuanzhuany=0){
+	//下次写这里
+}
+double GetCurrentMemoryUsageGB() {//AI+人工修改
+    PROCESS_MEMORY_COUNTERS pmc;
+    // 获取当前进程句柄 GetCurrentProcess()
+    if (GetProcessMemoryInfo(GetCurrentProcess(), &pmc, sizeof(pmc))) {
+        // WorkingSetSize 单位是字节 (Byte)
+        return static_cast<double>(pmc.WorkingSetSize) / (1024.0 * 1024.0*1024.0);
+    }
+    return 0.0;
+}
+void check(){//AI+人工修改，计算剩余运行内存，如果不够一个GB，就强制结束，如果不够两个GB，但是大于一个GB，则询问
+	MEMORYSTATUSEX mem;
+    mem.dwLength = sizeof(mem);
+    GlobalMemoryStatusEx(&mem);
+    double now=1.0*mem.ullAvailPhys/1024.0/1024.0/1024.0;
+	cout<<"您的设备总运行内存"<<mem.ullTotalPhys/1024.0/1024.0/1024.0<<"GB，现在剩余"<<now<<"GB"<<"，程序已用"<<GetCurrentMemoryUsageGB()<<"GB\n";
+    if(now<1.0){
+		cout<<"您的剩余运行内存不足1GB，可能无法正常游玩，为了保证您的游戏体验，程序将会退出！\n";
+		leave();
+	}else if(now<2.0){
+		cout<<"您的剩余运行内存不足2GB，可能无法正常游玩，为了保证您的游戏体验，您是否要退出？（y键：退出，n键：不退出）\n";
+		while(1){
+			if(keydown('Y')){
+				leave();
+			}else if(keydown('N')){
+				break;
+			}
+		}
+	}else{
+		cout<<"一切正常！\n";
+	}
+}
+void set_map(){
+	for(int i=0;i<chunkX;i++){
+		for(int j=0;j<chunkY;j++){
+			for(int k=0;k<chunkZ;k++){
+				//先全部空气
+				for(int ii=0;ii<worldX;ii++){
+					for(int jj=0;jj<worldY;jj++){
+						for(int kk=0;kk<worldZ;kk++){
+							chunks[i][j][k].blocks[ii][jj][kk]=blocks[air];
+						}
+					}
+				}
+				if(i<=1){//地下
+					for(int ii=0;ii<worldX;ii++){
+						for(int jj=0;jj<worldY;jj++){
+							for(int kk=0;kk<worldZ;kk++){
+								int rd=rand()%101;
+								if(rd<=100){//石头
+									chunks[i][j][k].blocks[ii][jj][kk]=blocks[stone];
+								}
+							}
+						}
+					}
+				}else if(i==2){//平原
+					//统一铺泥土
+					for(int jj=0;jj<worldY;jj++){
+						for(int kk=0;kk<worldZ;kk++){
+							chunks[i][j][k].blocks[0][jj][kk]=blocks[dirt];
+						}
+					}
+					//随机铺泥土
+					for(int ii=1;ii<3;ii++){
+						for(int jj=0;jj<worldY;jj++){
+							for(int kk=0;kk<worldZ;kk++){
+								int rd=rand()%(ii+1);
+								if(rd==1&&chunks[i][j][k].blocks[ii-1][jj][kk].id==dirt){//铺泥土
+									chunks[i][j][k].blocks[ii][jj][kk]=blocks[dirt];
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}
+void prepare(){
+	//以下所有RGB均由AI生成
+	blocks[0].set("air",0,99999,0,0,0,0,0,0,0,0);
+	blocks[1].set("dirt",1,1000);
+	blocks[1].block_cubes.push_back({{50,50,50},RGB(80,125,125),100,100,100});
+	blocks[2].set("stone",2,10000);
+	blocks[2].block_cubes.push_back({{50,50,50},RGB(120, 120, 120),100,100,100});
+}
+void start(){
+	prepare();
+	set_map();
+	setbkcolor(RGB(50,50,50));
+	bool uped_R=1;
+	double xuanzhuanx=0,xuanzhuany=0;
+	double last_xuanzhuanx=xuanzhuanx+1,last_xuanzhuany=xuanzhuany+1;
+	XYZ last_playerlocation=playerlocation;
+	last_playerlocation.x++;
+	last_playerlocation.y++;
+	last_playerlocation.z++;
+	XYZ last_playerchunk=playerchunk;
+	last_playerchunk.x++;
+	last_playerchunk.y++;
+	last_playerchunk.z++;
+	bool changed=1;
+	XYZ last_lightblocklocation={-1,-1,-1};
+	XYZ last_lightblockchunk={-1,-1,-1};
+	camera={0,0,0};
+	int fall_=0;
+	//隐藏鼠标，AI
+//	showmouse(0);
+	while(ShowCursor(FALSE)>=0);
+	while(1){
+		//画中心点
+		setcolor(WHITE);
+		circle(mid.y,mid.x,50);
+		//方块高亮
+		pair<bool,bool> canlightblock=lightblock_straight(playerlocation,playerchunk,last_lightblocklocation,last_lightblockchunk,1,xuanzhuanx,xuanzhuany);
+		changed=canlightblock.second;
+		if(changed||xuanzhuanx!=last_xuanzhuanx||xuanzhuany!=last_xuanzhuany||last_playerlocation.x!=playerlocation.x||last_playerlocation.y!=playerlocation.y||last_playerlocation.z!=playerlocation.z||last_playerchunk.x!=playerchunk.x||last_playerchunk.y!=playerchunk.y||last_playerchunk.z!=playerchunk.z){
+			cleardevice();
+//			system("cls");
+		}
+		if(changed||xuanzhuanx!=last_xuanzhuanx||xuanzhuany!=last_xuanzhuany||last_playerlocation.x!=playerlocation.x||last_playerlocation.y!=playerlocation.y||last_playerlocation.z!=playerlocation.z||last_playerchunk.x!=playerchunk.x||last_playerchunk.y!=playerchunk.y||last_playerchunk.z!=playerchunk.z){
+			//计算cubes
+			cubecnt=0;
+			for(int i=-1*xuanran_far+playerchunk.x;i<=xuanran_far+playerchunk.x;i++){
+				if(i<0||i>=chunkX) continue;
+				for(int j=-1*xuanran_far+playerchunk.y;j<=xuanran_far+playerchunk.y;j++){
+					if(j<0||j>=chunkY) continue;
+					for(int k=-1*xuanran_far+playerchunk.z;k<=xuanran_far+playerchunk.z;k++){
+						if(k<0||k>=chunkZ) continue;
+						for(int ii=0;ii<worldX;ii++){
+							for(int jj=0;jj<worldY;jj++){
+								for(int kk=0;kk<worldZ;kk++){
+									if(chunks[i][j][k].blocks[ii][jj][kk].display==0){//进一步降低时间和空间复杂度，如果不用渲染就不渲染
+										continue;
+									}
+									if(ii>0&&ii<worldX-1&&jj>0&&jj<worldY-1&&kk>0&&kk<worldZ-1){//进一步降低时间复杂度和空间复杂度，如果上下左右前后都是完整方块就不渲染
+										if(chunks[i][j][k].blocks[ii+1][jj][kk].full&&chunks[i][j][k].blocks[ii-1][jj][kk].full&&chunks[i][j][k].blocks[ii][jj+1][kk].full&&chunks[i][j][k].blocks[ii][jj-1][kk].full&&chunks[i][j][k].blocks[ii][jj][kk+1].full&&chunks[i][j][k].blocks[ii][jj][kk-1].full){
+											continue;
+										}
+									}
+									if(cubecnt>=maxcubecnt){
+										cout<<"渲染错误！\n";
+										cout<<"渲染的东西太多了！\n";
+										cout<<"可能会出现一些渲染问题\n";
+										break;
+									}
+									for(int I=0;I<chunks[i][j][k].blocks[ii][jj][kk].block_cubes.size();I++){
+										cubes[cubecnt].a=chunks[i][j][k].blocks[ii][jj][kk].block_cubes[I].a;
+										cubes[cubecnt].b=chunks[i][j][k].blocks[ii][jj][kk].block_cubes[I].b;
+										cubes[cubecnt].h=chunks[i][j][k].blocks[ii][jj][kk].block_cubes[I].h;
+										cubes[cubecnt].color=chunks[i][j][k].blocks[ii][jj][kk].block_cubes[I].color;
+										cubes[cubecnt].location.x=chunks[i][j][k].blocks[ii][jj][kk].block_cubes[I].location.x-playerlocation.x*blocksize+ii*blocksize+(i-playerchunk.x)*worldX*blocksize;
+										cubes[cubecnt].location.y=chunks[i][j][k].blocks[ii][jj][kk].block_cubes[I].location.y-playerlocation.y*blocksize+jj*blocksize+(j-playerchunk.y)*worldY*blocksize;
+										cubes[cubecnt].location.z=chunks[i][j][k].blocks[ii][jj][kk].block_cubes[I].location.z-playerlocation.z*blocksize+kk*blocksize+(k-playerchunk.z)*worldZ*blocksize;
+										cubecnt++;
+									}
+									
+								}
+							}
+						}
+					}
+				}
+			}
+			sort(cubes,cubes+cubecnt,cubes_cmp_z);//按照远近排序
+			last_xuanzhuanx=xuanzhuanx;
+			last_xuanzhuany=xuanzhuany;
+			last_playerlocation=playerlocation;
+			last_playerchunk=playerchunk;
+			cout<<endl;//清空输入缓冲区
+			changed=0;
+			//渲染cubes
+			for(int i=0;i<cubecnt;i++){
+				draw_cube(cubes[i].location,cubes[i].a,cubes[i].b,cubes[i].h,cubes[i].color,lightway_,xuanzhuanx,xuanzhuany);
+			}
+//			//检查
+//			check();
+		}
+		//结束方块高亮
+		if(canlightblock.first){
+//			unlightblock_straight(playerlocation,playerchunk,1,xuanzhuanx,xuanzhuany);
+			for(int i=0;i<chunks[long(last_lightblockchunk.x)][long(last_lightblockchunk.y)][long(last_lightblockchunk.z)].blocks[long(last_lightblocklocation.x)][long(last_lightblocklocation.y)][long(last_lightblocklocation.z)].block_cubes.size();i++){
+				int r,b,g;
+				r=GetRValue(chunks[long(last_lightblockchunk.x)][long(last_lightblockchunk.y)][long(last_lightblockchunk.z)].blocks[long(last_lightblocklocation.x)][long(last_lightblocklocation.y)][long(last_lightblocklocation.z)].block_cubes[i].color);
+				b=GetBValue(chunks[long(last_lightblockchunk.x)][long(last_lightblockchunk.y)][long(last_lightblockchunk.z)].blocks[long(last_lightblocklocation.x)][long(last_lightblocklocation.y)][long(last_lightblocklocation.z)].block_cubes[i].color);
+				g=GetGValue(chunks[long(last_lightblockchunk.x)][long(last_lightblockchunk.y)][long(last_lightblockchunk.z)].blocks[long(last_lightblocklocation.x)][long(last_lightblocklocation.y)][long(last_lightblocklocation.z)].block_cubes[i].color);
+				r-=lightblock_num;
+				b-=lightblock_num;
+				g-=lightblock_num;
+				chunks[long(last_lightblockchunk.x)][long(last_lightblockchunk.y)][long(last_lightblockchunk.z)].blocks[long(last_lightblocklocation.x)][long(last_lightblocklocation.y)][long(last_lightblocklocation.z)].block_cubes[i].color=RGB(r,g,b);
+			}
+		}
+		//特殊键
+		if(keydown('P')){
+			setting();
+		}
+		if(keydown('M')){//急停
+			leave();
+		}
+		//AI，移动
+		if(keydown('W')){
+//			camera.x += sin(xuanzhuanx);
+			camera.y += cos(xuanzhuanx) * sin(xuanzhuany);
+			camera.z += cos(xuanzhuanx) * cos(xuanzhuany);
+		    changed=1;
+		}
+		
+		if(keydown('S')){
+//			camera.x -= sin(xuanzhuanx);
+			camera.y -= cos(xuanzhuanx) * sin(xuanzhuany);
+			camera.z -= cos(xuanzhuanx) * cos(xuanzhuany);
+			changed=1;
+		}
+		
+		if(keydown('A')){
+		    camera.y -= cos(xuanzhuany) * speed;
+		    camera.z += sin(xuanzhuany) * speed;
+		    changed=1;
+		}
+		
+		if(keydown('D')){
+		    camera.y += cos(xuanzhuany) * speed;
+		    camera.z -= sin(xuanzhuany) * speed;
+		    changed=1;
+		}
+		//上下移动
+		XYZ location_land,chunk_land;
+		XYZ location_head,chunk_head;
+		location_land=get_truelocation({playerlocation.x-playertall,playerlocation.y,playerlocation.z},playerchunk);
+		chunk_land=get_truechunk({playerlocation.x-playertall,playerlocation.y,playerlocation.z},playerchunk);
+		location_head=get_truelocation({playerlocation.x+1,playerlocation.y,playerlocation.z},playerchunk);
+		chunk_head=get_truechunk({playerlocation.x+1,playerlocation.y,playerlocation.z},playerchunk);
+		if(gamemode==1&&chunks[long(chunk_land.x)][long(chunk_land.y)][long(chunk_land.z)].blocks[long(location_land.x)][long(location_land.y)][long(location_land.z)].can_block_player==0){
+			camera.x-=1;
+			fall_++;
+		}else{
+			HP-=max(0,fall_-2);
+			fall_=0;
+		}
+		if(keydown(' ')&&(gamemode==0||gamemode==2||(chunks[long(chunk_land.x)][long(chunk_land.y)][long(chunk_land.z)].blocks[long(location_land.x)][long(location_land.y)][long(location_land.z)].can_block_player&&chunks[long(chunk_head.x)][long(chunk_head.y)][long(chunk_head.z)].blocks[long(location_head.x)][long(location_head.y)][long(location_head.z)].can_block_player==0))){
+			camera.x+=1;
+			changed=1;
+		}
+		if(keydown('C')){
+			camera.x-=1;
+			changed=1;
+		}
+		//旋转，AI+人工修改
+		POINT p;
+		GetCursorPos(&p);
+		
+		int dx = p.x - mid.x;
+		int dy = p.y - mid.y;
+		
+		xuanzhuany += dx * 0.003;
+		xuanzhuanx -= dy * 0.003;
+		
+		SetCursorPos(mid.y, mid.x);
+//		if(keydown('I')){
+//			xuanzhuanx+=0.1;
+//			changed=1;
+//		}
+//		if(keydown('K')){
+//			xuanzhuanx-=0.1;
+//			changed=1;
+//		}
+//		if(keydown('J')){
+//			xuanzhuany-=0.1;
+//			changed=1;
+//		}
+//		if(keydown('L')){
+//			xuanzhuany+=0.1;
+//			changed=1;
+//		}
+		if(keydown('R')&&uped_R&&cubecnt<maxcubecnt){//放置方块
+			uped_R=0;
+			camera.x += sin(xuanzhuanx) * cos(xuanzhuany) * nearZ;
+		    camera.y += sin(xuanzhuany) * nearZ;
+		    camera.z += cos(xuanzhuanx) * cos(xuanzhuany) * nearZ;
+		    
+		}
+		if(!keydown('R')){
+			uped_R=1;
+		}
+		//后期处理移动
+		XYZ temp=playerchunk;
+		playerchunk=get_truechunk({playerlocation.x+camera.x,playerlocation.y+camera.y,playerlocation.z+camera.z},playerchunk);
+		playerlocation=get_truelocation({playerlocation.x+camera.x,playerlocation.y+camera.y,playerlocation.z+camera.z},temp);
+//		for(int i=0;i<cubecnt;i++){
+//			cubes[i].location.x-=camera.x;
+//			cubes[i].location.y-=camera.y;
+//			cubes[i].location.z-=camera.z;
+//		}
+		camera={0,0,0};
+//		cout<<camera.x<<' '<<camera.y<<' '<<camera.z<<"\n";
+//		cout<<cubecnt<<'\n';
+		Sleep(1);
+		
+	}
+//	cout<<"测试完毕！\n";
+}
+int main(){
+	//AI，按下shift
+	INPUT input = {};
+	input.type = INPUT_KEYBOARD;
+	input.ki.wVk = VK_SHIFT;
+	
+	SendInput(1, &input, sizeof(INPUT));
+	//AI，松开shift
+	input = {};
+	input.type = INPUT_KEYBOARD;
+	input.ki.wVk = VK_SHIFT;
+	input.ki.dwFlags = KEYEVENTF_KEYUP;
+	
+	SendInput(1, &input, sizeof(INPUT));
+	check();
+	srand(time(0));
+	initgraph(stdX,stdY);
+	start();
+	while(1){
+	}
+	return 0;
+}
