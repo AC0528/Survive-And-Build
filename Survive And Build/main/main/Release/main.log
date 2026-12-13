@@ -1,0 +1,45 @@
+﻿  游戏本身.cpp
+d:\编程\c++\visual c++项目\survive and build\main\main\compat\bits\stdc++.h : warning C4819: 该文件包含不能在当前代码页(936)中表示的字符。请将该文件保存为 Unicode 格式以防止数据丢失
+d:\编程\c++\visual c++项目\survive and build\main\main\游戏本身.cpp(339): warning C4101: “y1”: 未引用的局部变量
+d:\编程\c++\visual c++项目\survive and build\main\main\游戏本身.cpp(339): warning C4101: “x1”: 未引用的局部变量
+d:\编程\c++\visual c++项目\survive and build\main\main\游戏本身.cpp(339): warning C4101: “z2”: 未引用的局部变量
+d:\编程\c++\visual c++项目\survive and build\main\main\游戏本身.cpp(339): warning C4101: “z1”: 未引用的局部变量
+d:\编程\c++\visual c++项目\survive and build\main\main\游戏本身.cpp(1292): warning C4244: “参数”: 从“double”转换到“int”，可能丢失数据
+d:\编程\c++\visual c++项目\survive and build\main\main\游戏本身.cpp(1485): warning C4305: “参数”: 从“int”到“char”截断
+d:\编程\c++\visual c++项目\survive and build\main\main\游戏本身.cpp(1485): warning C4309: “参数”: 截断常量值
+d:\编程\c++\visual c++项目\survive and build\main\main\游戏本身.cpp(1495): warning C4305: “参数”: 从“int”到“char”截断
+d:\编程\c++\visual c++项目\survive and build\main\main\游戏本身.cpp(1495): warning C4309: “参数”: 截断常量值
+d:\编程\c++\visual c++项目\survive and build\main\main\游戏本身.cpp(1505): warning C4305: “参数”: 从“int”到“char”截断
+d:\编程\c++\visual c++项目\survive and build\main\main\游戏本身.cpp(1505): warning C4309: “参数”: 截断常量值
+d:\编程\c++\visual c++项目\survive and build\main\main\游戏本身.cpp(1630): warning C4018: “<”: 有符号/无符号不匹配
+d:\编程\c++\visual c++项目\survive and build\main\main\游戏本身.cpp(1635): warning C4018: “<”: 有符号/无符号不匹配
+d:\编程\c++\visual c++项目\survive and build\main\main\游戏本身.cpp(1642): warning C4018: “<”: 有符号/无符号不匹配
+d:\编程\c++\visual c++项目\survive and build\main\main\游戏本身.cpp(1682): warning C4018: “<”: 有符号/无符号不匹配
+d:\编程\c++\visual c++项目\survive and build\main\main\游戏本身.cpp(1873): warning C4244: “参数”: 从“time_t”转换到“unsigned int”，可能丢失数据
+c:\program files (x86)\microsoft visual studio\2017\community\vc\tools\msvc\14.16.27023\include\utility(172): warning C4244: “初始化”: 从“_Ty”转换到“_Ty1”，可能丢失数据
+          with
+          [
+              _Ty=double
+          ]
+          and
+          [
+              _Ty1=int
+          ]
+  d:\编程\c++\visual c++项目\survive and build\main\main\游戏本身.cpp(1652): note: 参见对正在编译的函数 模板 实例化“std::pair<int,int>::pair<double,int&,0>(_Other1 &&,_Other2) noexcept”的引用
+          with
+          [
+              _Other1=double,
+              _Other2=int &
+          ]
+  d:\编程\c++\visual c++项目\survive and build\main\main\游戏本身.cpp(1652): note: 参见对正在编译的函数 模板 实例化“std::pair<int,int>::pair<double,int&,0>(_Other1 &&,_Other2) noexcept”的引用
+          with
+          [
+              _Other1=double,
+              _Other2=int &
+          ]
+  正在生成代码
+  0 of 616 functions ( 0.0%) were compiled, the rest were copied from previous compilation.
+    0 functions were new in current compilation
+    0 functions had inline decision re-evaluated but remain unchanged
+  已完成代码的生成
+  main.vcxproj -> D:\编程\C++\Visual C++项目\Survive And Build\main\Release\main.exe
