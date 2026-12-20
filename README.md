@@ -1,8 +1,8 @@
 #**English**
-- **Run Survive And Build**
+- **Run Survive And Build:**
 First, you need to **Go into the directory *Survive And Build\main\Release*, copy main.exe, and paste it into the *Survive And Build\main\main* directory.**
 Then you can run *main.exe* in *Survive And Build\main\main* directory.
-- **How to play**
+- **How to play:**
 Press *W* to move forward.
 Press *S* to move backward.
 Press *A* to move left.
@@ -18,10 +18,10 @@ Press *E* to open bag.
 快速破坏方块---destroy blocks quickly
 
 #**中文**
-- **运行Servive And Build**
+- **运行Servive And Build:**
 首先，您需要**进入目录*Survive And Build\main\Release*，复制main.exe，并将其粘贴到*Survive And Build\main\main*目录中。**
 然后你可以运行*main.exe*在*Survive And Build\main\main*目录中。
-- **操作指南**
+- **操作指南:**
 按*W*向前移动。
 按*S*向后移动。
 按*A*向左移动。
