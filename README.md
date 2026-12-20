@@ -1,20 +1,36 @@
 #**English**
 - **Run Survive And Build:**
+
 First, you need to **Go into the directory *Survive And Build\main\Release*, copy main.exe, and paste it into the *Survive And Build\main\main* directory.**
+
 Then you can run *main.exe* in *Survive And Build\main\main* directory.
+
 - **How to play:**
+- 
 Press *W* to move forward.
+
 Press *S* to move backward.
+
 Press *A* to move left.
+
 Press *D* to move right.
+
 Press *M* to exit the game.
+
 Press *P* to open settings.
+
 Press *E* to open bag.
+
 ##Tips:**Some of the game's UI is in Chinese,because the creator is a Chinese.Here are some translations:**
+
 设置---setting
+
 开始菜单---main menu
+
 作弊菜单---cheat menu
+
 无限方块---unlimited blocks
+
 快速破坏方块---destroy blocks quickly
 
 #**中文**
