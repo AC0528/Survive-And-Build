@@ -19,6 +19,9 @@ Press *E* to open bag.<br>
 作弊菜单---cheat menu<br>
 无限方块---unlimited blocks<br>
 快速破坏方块---destroy blocks quickly<br>
+
+
+
 #**中文**
 - **运行Servive And Build:** <br>
 首先，您需要**进入目录*Survive And Build\main\Release*，复制main.exe，并将其粘贴到*Survive And Build\main\main*目录中。** <br>
