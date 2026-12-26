@@ -1,10 +1,12 @@
-# **English**
-- **Run Survive And Build:**
+# Table of Contents/目录
+[Learn how to play / 了解游戏指南](#how-to-play)
+[Update log / 更新日志](#Update-log/更新日志)
 
-First, you need to **Go into the directory *Survive And Build\main\Release*, copy main.exe, and paste it into the *Survive And Build\main\main* directory.**
-
-Then you can run *main.exe* in *Survive And Build\main\main* directory.
-
+# **How to play**
+## **English**
+- **Run Survive And Build:**<br>
+First, you need to **Go into the directory *Survive And Build\main\Release*, copy main.exe, and paste it into the *Survive And Build\main\main* directory.** <br>
+Then you can run *main.exe* in *Survive And Build\main\main* directory.<br>
 - **How to play:** <br>
 Press *W* to move forward.<br>
 Press *S* to move backward.<br>
@@ -22,7 +24,7 @@ Press *E* to open bag.<br>
 
 
 
-# **中文**
+## **中文**
 - **运行Servive And Build:** <br>
 首先，您需要**进入目录*Survive And Build\main\Release*，复制main.exe，并将其粘贴到*Survive And Build\main\main*目录中。** <br>
 然后你可以运行*main.exe*在*Survive And Build\main\main*目录中。<br>
@@ -41,7 +43,7 @@ chunk---区域块<br>
 
 
 
-# **Update log/更新日志**<br>
+## **Update log/更新日志**<br>
 ### 2026.12.20:<br>
 - English:<br>
 **Smoother movement**: Movement is now more precise. Previously, the player moved one full block at a time. Now, movement occurs in 20-pixel increments (1 block = 100 pixels)<br>
