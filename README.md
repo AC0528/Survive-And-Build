@@ -1,5 +1,5 @@
 # Table of Contents/目录
-[Learn how to play / 了解游戏指南](#how-to-play)
+[Learn how to play / 了解游戏指南](#how-to-play)<br>
 [Update log / 更新日志](#Update-log/更新日志)
 
 # **How to play**
