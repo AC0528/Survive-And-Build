@@ -1,4 +1,4 @@
-#**English**
+# **English**
 - **Run Survive And Build:**
 
 First, you need to **Go into the directory *Survive And Build\main\Release*, copy main.exe, and paste it into the *Survive And Build\main\main* directory.**
@@ -22,7 +22,7 @@ Press *E* to open bag.<br>
 
 
 
-#**中文**
+# **中文**
 - **运行Servive And Build:** <br>
 首先，您需要**进入目录*Survive And Build\main\Release*，复制main.exe，并将其粘贴到*Survive And Build\main\main*目录中。** <br>
 然后你可以运行*main.exe*在*Survive And Build\main\main*目录中。<br>
@@ -37,3 +37,13 @@ Press *E* to open bag.<br>
 ##游戏里的UI部分是英文的，不过国人应该能看懂，附中英标：<br>
 location---位置<br>
 chunk---区域块<br>
+
+
+
+
+# **Update log/更新日志**<br>
+### 2026.12.20:<br>
+- English:<br>
+**Smoother movement**: Movement is now more precise. Previously, the player moved one full block at a time. Now, movement occurs in 20-pixel increments (1 block = 100 pixels)<br>
+- 中文：<br>
+**更平稳的运动**：移动更加平滑，之前移动方式为每次1格，现在是每次20像素（一格=100像素）<br>
