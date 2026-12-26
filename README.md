@@ -11,16 +11,11 @@ Press *W* to move forward.
 
 Press *S* to move backward.
 
-Press *A* to move left.
-
-Press *D* to move right.
-
-Press *M* to exit the game.
-
-Press *P* to open settings.
-
-Press *E* to open bag.
-
+Press *A* to move left.<br>
+Press *D* to move right.<br>
+Press *M* to exit the game.<br>
+Press *P* to open settings.<br>
+Press *E* to open bag.<br>
 ##Tips:**Some of the game's UI is in Chinese,because the creator is a Chinese.Here are some translations:**
 
 设置---setting
