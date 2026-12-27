@@ -1,0 +1,1 @@
+[GL] initOpenGL OK picturecnt=7

@@ -1,0 +1,7 @@
+prepare后 pictures[0]: w=30 h=30
+prepare后 pictures[1]: w=50 h=50
+prepare后 pictures[2]: w=50 h=50
+prepare后 pictures[3]: w=50 h=50
+prepare后 pictures[4]: w=8 h=8
+prepare后 pictures[5]: w=8 h=8
+prepare后 pictures[6]: w=8 h=8
