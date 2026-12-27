@@ -47,5 +47,7 @@ chunk---区域块<br>
 ### 2026.12.20:<br>
 - English:<br>
 **Smoother movement**: Movement is now more precise. Previously, the player moved one full block at a time. Now, movement occurs in 20-pixel increments (1 block = 100 pixels)<br>
+**Bug Fixes**: Fixed an issue that prevented stone and leaf blocks from rendering<br>
 - 中文：<br>
 **更平稳的运动**：移动更加平滑，之前移动方式为每次1格，现在是每次20像素（一格=100像素）<br>
+**修复bug**：修复了石头和树叶无法渲染的问题<br>
